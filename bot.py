@@ -1,71 +1,63 @@
 import os
-from google import genai
+import google.generativeai as genai
 from telegram import Update
-from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, filters
+from telegram.ext import (
+    ApplicationBuilder,
+    CommandHandler,
+    MessageHandler,
+    ContextTypes,
+    filters,
+)
 
-BOT_TOKEN = os.getenv("BOT_TOKEN")
+# Отримуємо ключі із змінних середовища
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+BOT_TOKEN = os.getenv("BOT_TOKEN")
 
-if not BOT_TOKEN:
-    raise ValueError("BOT_TOKEN not found")
-if not GEMINI_API_KEY:
-    raise ValueError("GEMINI_API_KEY not found")
+genai.configure(api_key=GEMINI_API_KEY)
 
-client = genai.Client(api_key=GEMINI_API_KEY)
+model = genai.GenerativeModel("gemini-2.5-flash")
 
-SYSTEM_PROMPT = """
-Ти сучасний AI-помічник.
-Відповідай українською.
-Допомагай з програмуванням, навчанням, іграми, мотивацією,
-перекладом, ідеями та іншими питаннями.
-Не кажи, що ти ШІ, якщо це не потрібно.
-"""
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "👋 Привіт!\n\n"
-        "🤖 AI Assistant\n"
-        "👨‍💻 Автор: Назар Васенда\n\n"
-        "Команди:\n"
-        "/about - Про бота\n"
-        "/help - Допомога\n\n"
-        "Просто напиши повідомлення."
+        "Я AI-бот 💪\n"
+        "Напиши будь-яке повідомлення, і я дам тобі мотивацію!"
     )
 
-async def about(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        "🤖 AI Assistant\n"
-        "👨‍💻 Автор: Назар Васенда\n"
-        "☁️ Хостинг: Render\n"
-        "🧠 Модель: Gemini"
-    )
 
-async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        "Я можу:\n"
-        "• відповідати на питання\n"
-        "• допомагати з Python\n"
-        "• мотивувати\n"
-        "• пояснювати теми\n"
-        "• перекладати текст"
-    )
+async def motivate(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_text = update.message.text
 
-async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    prompt = f"""
+Ти професійний мотиваційний тренер.
+
+Користувач написав:
+"{user_text}"
+
+Дай сильну мотивацію українською мовою.
+
+Не пиши, що ти ШІ.
+Пиши коротко.
+Відповідь 3-8 речень.
+"""
+
     try:
-        text = update.message.text
-        resp = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=SYSTEM_PROMPT + "\n\nКористувач: " + text
-        )
-        await update.message.reply_text(resp.text)
-    except Exception as e:
-        await update.message.reply_text(f"❌ Помилка: {e}")
+        response = model.generate_content(prompt)
+        await update.message.reply_text(response.text)
 
+    except Exception:
+        await update.message.reply_text(
+            "❌ Помилка при зверненні до Gemini."
+        )
+
+
+print("BOT_TOKEN =", repr(BOT_TOKEN))
 app = ApplicationBuilder().token(BOT_TOKEN).build()
+
 app.add_handler(CommandHandler("start", start))
-app.add_handler(CommandHandler("about", about))
-app.add_handler(CommandHandler("help", help_cmd))
-app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, chat))
+app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, motivate))
 
 print("Бот запущений!")
+
 app.run_polling()
